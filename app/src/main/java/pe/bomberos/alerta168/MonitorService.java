@@ -100,7 +100,15 @@ public class MonitorService extends Service {
     private void revisarPagina() throws IOException {
         String html = descargar(Alertas.URL_24H);
         List<Emergencia> filas = Emergencia.parse(html);
-        if (filas.isEmpty()) throw new IOException("página sin datos, " + html.length() + " letras");
+        if (filas.isEmpty()) {
+            try {
+                Thread.sleep(3000);
+            } catch (InterruptedException ignored) {
+            }
+            html = descargar(Alertas.URL_24H);
+            filas = Emergencia.parse(html);
+        }
+        if (filas.isEmpty()) throw new IOException("página sin datos (" + html.length() + "): " + resumen(html));
 
         String compania = Prefs.compania(this);
         SharedPreferences p = Prefs.get(this);
@@ -139,7 +147,7 @@ public class MonitorService extends Service {
         c.setReadTimeout(45_000);
         c.setUseCaches(false);
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-        c.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+        c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
         c.setRequestProperty("Accept-Language", "es-PE,es;q=0.9");
         c.setRequestProperty("Cache-Control", "no-cache");
         try {
@@ -164,7 +172,17 @@ public class MonitorService extends Service {
         if (e instanceof java.net.SocketTimeoutException) return "tardó demasiado";
         String m = e.getMessage();
         if (m == null) m = e.getClass().getSimpleName();
-        return m.length() > 60 ? m.substring(0, 60) : m;
+        return m.length() > 200 ? m.substring(0, 200) : m;
+    }
+
+    private static String resumen(String html) {
+        String t = "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?is)<title>(.*?)</title>").matcher(html);
+        if (m.find()) t = m.group(1).trim() + " | ";
+        String txt = html.replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
+                .replaceAll("<[^>]+>", " ").replace("&nbsp;", " ").replaceAll("\\s+", " ").trim();
+        String r = t + txt;
+        return r.length() > 150 ? r.substring(0, 150) : r;
     }
 
     private void actualizarEstado(String texto) {
