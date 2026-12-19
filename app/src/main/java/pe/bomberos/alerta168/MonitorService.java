@@ -33,7 +33,8 @@ import java.util.Set;
 public class MonitorService extends Service {
     static final String ACCION_ACTUALIZADO = "pe.bomberos.alerta168.ACTUALIZADO";
     private static final int ID_ESTADO = 1;
-    private static final long INTERVALO_MS = 30_000;
+    private static final long INTERVALO_MS = 60_000;
+    private long esperaBloqueo = 0;
 
     private HandlerThread hilo;
     private Handler handler;
@@ -88,19 +89,29 @@ public class MonitorService extends Service {
         @Override
         public void run() {
             if (!corriendo) return;
+            long espera = INTERVALO_MS;
             try {
                 revisarPagina();
+                esperaBloqueo = 0;
             } catch (Exception e) {
-                actualizarEstado("Sin conexión con bomberos (" + motivo(e) + "), reintentando… (" + hora() + ")");
+                String m = String.valueOf(e.getMessage());
+                if (m.contains("Prohibido") || m.contains("HTTP 403") || m.contains("HTTP 429")) {
+                    esperaBloqueo = esperaBloqueo == 0 ? 5 * 60_000L : Math.min(esperaBloqueo * 2, 15 * 60_000L);
+                    espera = esperaBloqueo;
+                    actualizarEstado("La página de bomberos pausó el acceso. Vuelvo a revisar en "
+                            + (espera / 60_000) + " min (" + hora() + ")");
+                } else {
+                    actualizarEstado("Sin conexión con bomberos (" + motivo(e) + "), reintentando… (" + hora() + ")");
+                }
             }
-            if (corriendo) handler.postDelayed(this, INTERVALO_MS);
+            if (corriendo) handler.postDelayed(this, espera + (long) (Math.random() * 10_000));
         }
     };
 
     private void revisarPagina() throws IOException {
         String html = descargar(Alertas.URL_24H);
         List<Emergencia> filas = Emergencia.parse(html);
-        if (filas.isEmpty()) {
+        if (filas.isEmpty() && !html.contains("Prohibido")) {
             try {
                 Thread.sleep(3000);
             } catch (InterruptedException ignored) {
