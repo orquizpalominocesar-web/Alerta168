@@ -297,6 +297,32 @@ jobs:
             git push
           fi
 
+      - name: Certificados del sitio de bomberos
+        run: |
+          mkdir -p app/src/main/res/raw
+          H=sgonorte.bomberosperu.gob.pe
+          OUT=app/src/main/res/raw/extra_cas.pem
+          : > "$OUT"
+          echo | timeout 25 openssl s_client -connect "$H:443" -servername "$H" -showcerts 2>/tmp/ssl.err > /tmp/ssl.out || true
+          grep -i "verify" /tmp/ssl.out /tmp/ssl.err || true
+          awk '/BEGIN CERT/,/END CERT/' /tmp/ssl.out > /tmp/chain.pem
+          csplit -s -z -f /tmp/c- /tmp/chain.pem '/-----BEGIN CERTIFICATE-----/' '{*}' || true
+          for f in /tmp/c-*; do
+            [ -s "$f" ] || continue
+            cat "$f" >> "$OUT"
+            openssl x509 -in "$f" -noout -subject -issuer || true
+            URL=$(openssl x509 -in "$f" -noout -text 2>/dev/null | grep "CA Issuers" | sed -n 's/.*URI://p' | head -1)
+            echo "AIA: $URL"
+            if [ -n "$URL" ] && curl -sL --max-time 20 "$URL" -o /tmp/i.bin; then
+              openssl x509 -inform DER -in /tmp/i.bin -out /tmp/i.pem 2>/dev/null \
+                || openssl x509 -in /tmp/i.bin -out /tmp/i.pem 2>/dev/null \
+                || openssl pkcs7 -inform DER -in /tmp/i.bin -print_certs -out /tmp/i.pem 2>/dev/null || true
+              awk '/BEGIN CERT/,/END CERT/' /tmp/i.pem >> "$OUT" 2>/dev/null || true
+            fi
+          done
+          if ! grep -q "BEGIN CERTIFICATE" "$OUT"; then cp /etc/ssl/certs/ISRG_Root_X1.pem "$OUT"; fi
+          echo "Certificados incluidos: $(grep -c 'BEGIN CERTIFICATE' "$OUT")"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
