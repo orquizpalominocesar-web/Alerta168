@@ -33,7 +33,7 @@ import java.util.Set;
 public class MonitorService extends Service {
     static final String ACCION_ACTUALIZADO = "pe.bomberos.alerta168.ACTUALIZADO";
     private static final int ID_ESTADO = 1;
-    private static final long INTERVALO_MS = 60_000;
+    private static final long INTERVALO_MS = 120_000;
     private long esperaBloqueo = 0;
 
     private HandlerThread hilo;
@@ -44,6 +44,10 @@ public class MonitorService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        if (java.net.CookieHandler.getDefault() == null) {
+            java.net.CookieHandler.setDefault(
+                    new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL));
+        }
         Alertas.crearCanales(this);
         Notification n = notificacionEstado("Iniciando…");
         if (Build.VERSION.SDK_INT >= 34) {
@@ -160,6 +164,7 @@ public class MonitorService extends Service {
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
         c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
         c.setRequestProperty("Accept-Language", "es-PE,es;q=0.9");
+        c.setRequestProperty("Referer", "https://sgonorte.bomberosperu.gob.pe/24horas");
         c.setRequestProperty("Cache-Control", "no-cache");
         try {
             int code = c.getResponseCode();
