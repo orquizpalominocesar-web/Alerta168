@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'pe.bomberos.alerta168'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "pe.bomberos.alerta168"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // Firma fija: así cada APK nuevo se instala encima del anterior sin desinstalar.
+    signingConfigs {
+        familia {
+            storeFile file('alerta168.keystore')
+            storePassword 'alerta168'
+            keyAlias 'alerta168'
+            keyPassword 'alerta168'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.familia
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
