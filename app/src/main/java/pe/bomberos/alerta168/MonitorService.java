@@ -91,7 +91,7 @@ public class MonitorService extends Service {
             try {
                 revisarPagina();
             } catch (Exception e) {
-                actualizarEstado("Sin conexión con bomberos, reintentando… (" + hora() + ")");
+                actualizarEstado("Sin conexión con bomberos (" + motivo(e) + "), reintentando… (" + hora() + ")");
             }
             if (corriendo) handler.postDelayed(this, INTERVALO_MS);
         }
@@ -100,7 +100,7 @@ public class MonitorService extends Service {
     private void revisarPagina() throws IOException {
         String html = descargar(Alertas.URL_24H);
         List<Emergencia> filas = Emergencia.parse(html);
-        if (filas.isEmpty()) throw new IOException("Página sin datos");
+        if (filas.isEmpty()) throw new IOException("página sin datos, " + html.length() + " letras");
 
         String compania = Prefs.compania(this);
         SharedPreferences p = Prefs.get(this);
@@ -135,10 +135,12 @@ public class MonitorService extends Service {
 
     private String descargar(String url) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15_000);
-        c.setReadTimeout(20_000);
+        c.setConnectTimeout(20_000);
+        c.setReadTimeout(45_000);
         c.setUseCaches(false);
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Alerta168/1.0");
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        c.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+        c.setRequestProperty("Accept-Language", "es-PE,es;q=0.9");
         c.setRequestProperty("Cache-Control", "no-cache");
         try {
             int code = c.getResponseCode();
@@ -154,6 +156,15 @@ public class MonitorService extends Service {
         } finally {
             c.disconnect();
         }
+    }
+
+    private static String motivo(Exception e) {
+        if (e instanceof javax.net.ssl.SSLException) return "certificado SSL";
+        if (e instanceof java.net.UnknownHostException) return "sin internet";
+        if (e instanceof java.net.SocketTimeoutException) return "tardó demasiado";
+        String m = e.getMessage();
+        if (m == null) m = e.getClass().getSimpleName();
+        return m.length() > 60 ? m.substring(0, 60) : m;
     }
 
     private void actualizarEstado(String texto) {
